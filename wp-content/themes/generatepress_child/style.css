@@ -5,8 +5,33 @@
  Author:       Tom Usborne
  Author URI:   https://tomusborne.com
  Template:     generatepress
- Version:      0.1
+ Version:      0.1.1
 */
+
+/*=========================================
+----------- HOLIDAY NOTICE BAR -----------*/
+
+.oa-holiday-notice {
+    background: #2c2c2c;
+    color: #fff;
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.4;
+    padding: 10px 16px;
+    position: relative;
+    z-index: 100;
+}
+
+.oa-holiday-notice__inner {
+    max-width: 100%;
+}
+
+@media (max-width: 768px) {
+    .oa-holiday-notice {
+        font-size: 13px;
+        padding: 10px 12px;
+    }
+}
 
 /*=========================================
 ---------------- GENERAL ----------------*/

@@ -1102,3 +1102,43 @@ function gp_child_facebook_og_image_alt( $alt ) {
 
 require_once get_stylesheet_directory() . '/inc/seed-patio-blog-post.php';
 
+/**
+ * Holiday closure notice (15 Dec – 12 Jan).
+ * Site-wide top strip + checkout notice for online orders.
+ */
+function gp_child_is_holiday_closure_period() {
+	$tz  = wp_timezone();
+	$now = new DateTimeImmutable( 'now', $tz );
+	$y   = (int) $now->format( 'Y' );
+	$md  = (int) $now->format( 'md' );
+
+	// 15 Dec–31 Dec this year, or 1 Jan–12 Jan this year.
+	return ( $md >= 1215 ) || ( $md <= 112 );
+}
+
+function gp_child_holiday_closure_message() {
+	return 'We are closed from 15 December to 12 January. Online orders placed during this time will be processed after we reopen.';
+}
+
+add_action( 'generate_before_header', 'gp_child_holiday_closure_top_bar', 5 );
+function gp_child_holiday_closure_top_bar() {
+	if ( is_admin() || ! gp_child_is_holiday_closure_period() ) {
+		return;
+	}
+
+	echo '<div class="oa-holiday-notice" role="status">';
+	echo '<div class="oa-holiday-notice__inner grid-container">';
+	echo esc_html( gp_child_holiday_closure_message() );
+	echo '</div></div>';
+}
+
+add_action( 'woocommerce_before_checkout_form', 'gp_child_holiday_closure_checkout_notice', 5 );
+add_action( 'woocommerce_before_cart', 'gp_child_holiday_closure_checkout_notice', 5 );
+function gp_child_holiday_closure_checkout_notice() {
+	if ( ! gp_child_is_holiday_closure_period() ) {
+		return;
+	}
+
+	wc_print_notice( gp_child_holiday_closure_message(), 'notice' );
+}
+
