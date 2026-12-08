@@ -5,7 +5,7 @@
  Author:       Tom Usborne
  Author URI:   https://tomusborne.com
  Template:     generatepress
- Version:      0.1.6
+ Version:      0.1.7
 */
 
 /*=========================================
@@ -36,7 +36,7 @@
 }
 
 .oa-holiday-notice__sub {
-    font-size: 16px;
+    font-size: 13px;
     font-style: italic;
     font-weight: 400;
 }
@@ -52,7 +52,7 @@
     }
 
     .oa-holiday-notice__sub {
-        font-size: 14px;
+        font-size: 12px;
     }
 }
 
