@@ -1111,8 +1111,8 @@ function gp_child_is_holiday_closure_period() {
 	$now = new DateTimeImmutable( 'now', $tz );
 	$md  = (int) $now->format( 'md' );
 
-	// 15 Dec–31 Dec this year, or 1 Jan–12 Jan this year.
-	return ( $md >= 1215 ) || ( $md <= 112 );
+	// Live from now through closure: 8 Dec–31 Dec, or 1 Jan–12 Jan.
+	return ( $md >= 1208 ) || ( $md <= 112 );
 }
 
 function gp_child_holiday_closure_message() {
