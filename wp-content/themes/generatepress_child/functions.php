@@ -1104,12 +1104,11 @@ require_once get_stylesheet_directory() . '/inc/seed-patio-blog-post.php';
 
 /**
  * Holiday closure notice (15 Dec – 12 Jan).
- * Site-wide top strip + checkout notice for online orders.
+ * Top strip on shop, quote, cart, and checkout only.
  */
 function gp_child_is_holiday_closure_period() {
 	$tz  = wp_timezone();
 	$now = new DateTimeImmutable( 'now', $tz );
-	$y   = (int) $now->format( 'Y' );
 	$md  = (int) $now->format( 'md' );
 
 	// 15 Dec–31 Dec this year, or 1 Jan–12 Jan this year.
@@ -1120,9 +1119,34 @@ function gp_child_holiday_closure_message() {
 	return 'We are closed from 15 December to 12 January. Online orders placed during this time will be processed after we reopen.';
 }
 
+function gp_child_should_show_holiday_notice() {
+	if ( is_admin() || ! gp_child_is_holiday_closure_period() ) {
+		return false;
+	}
+
+	if ( function_exists( 'is_shop' ) && is_shop() ) {
+		return true;
+	}
+
+	if ( function_exists( 'is_cart' ) && is_cart() ) {
+		return true;
+	}
+
+	if ( function_exists( 'is_checkout' ) && is_checkout() && ! is_wc_endpoint_url( 'order-received' ) ) {
+		return true;
+	}
+
+	// Quote page (and any request-a-quote redirect target).
+	if ( is_page( array( 'quote', 'request-a-quote' ) ) ) {
+		return true;
+	}
+
+	return false;
+}
+
 add_action( 'generate_before_header', 'gp_child_holiday_closure_top_bar', 5 );
 function gp_child_holiday_closure_top_bar() {
-	if ( is_admin() || ! gp_child_is_holiday_closure_period() ) {
+	if ( ! gp_child_should_show_holiday_notice() ) {
 		return;
 	}
 
@@ -1130,15 +1154,5 @@ function gp_child_holiday_closure_top_bar() {
 	echo '<div class="oa-holiday-notice__inner grid-container">';
 	echo esc_html( gp_child_holiday_closure_message() );
 	echo '</div></div>';
-}
-
-add_action( 'woocommerce_before_checkout_form', 'gp_child_holiday_closure_checkout_notice', 5 );
-add_action( 'woocommerce_before_cart', 'gp_child_holiday_closure_checkout_notice', 5 );
-function gp_child_holiday_closure_checkout_notice() {
-	if ( ! gp_child_is_holiday_closure_period() ) {
-		return;
-	}
-
-	wc_print_notice( gp_child_holiday_closure_message(), 'notice' );
 }
 
