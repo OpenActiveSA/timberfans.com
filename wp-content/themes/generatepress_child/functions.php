@@ -1103,7 +1103,7 @@ function gp_child_facebook_og_image_alt( $alt ) {
 require_once get_stylesheet_directory() . '/inc/seed-patio-blog-post.php';
 
 /**
- * Holiday closure notice (15 Dec – 12 Jan).
+ * Holiday closure notice (15 Dec – 11 Jan).
  * Sitewide top strip while the period is active.
  */
 function gp_child_is_holiday_closure_period() {
@@ -1111,12 +1111,8 @@ function gp_child_is_holiday_closure_period() {
 	$now = new DateTimeImmutable( 'now', $tz );
 	$md  = (int) $now->format( 'md' );
 
-	// Live from now through closure: 8 Dec–31 Dec, or 1 Jan–12 Jan.
-	return ( $md >= 1208 ) || ( $md <= 112 );
-}
-
-function gp_child_holiday_closure_message() {
-	return 'We are closed from 15 December to 12 January. Online orders placed during this time will be processed after we reopen.';
+	// Live from now through closure: 8 Dec–31 Dec, or 1 Jan–11 Jan.
+	return ( $md >= 1208 ) || ( $md <= 111 );
 }
 
 function gp_child_should_show_holiday_notice() {
@@ -1140,7 +1136,8 @@ function gp_child_holiday_closure_top_bar() {
 
 	echo '<div class="oa-holiday-notice" role="status">';
 	echo '<div class="oa-holiday-notice__inner grid-container">';
-	echo esc_html( gp_child_holiday_closure_message() );
+	echo '<strong class="oa-holiday-notice__title">We are closed from 15 December 2026 to 11 January 2027.</strong>';
+	echo '<span class="oa-holiday-notice__sub">All enquiries, quotes and orders will be attended to when we reopen.</span>';
 	echo '</div></div>';
 }
 
