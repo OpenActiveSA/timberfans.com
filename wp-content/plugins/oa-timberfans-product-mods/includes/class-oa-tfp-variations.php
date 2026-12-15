@@ -35,18 +35,30 @@ class OA_TFP_Variations {
         if (empty($attributes)) {
             return;
         }
+
+        $variation_attributes = $product->get_variation_attributes();
         
         echo '<div id="oa-tfp-variation-wrapper">';
         
         foreach ($attributes as $attribute) {
+            $name = $attribute->get_name();
+            $used_options = isset($variation_attributes[$name]) ? $variation_attributes[$name] : array();
+
+            // Only render attributes that are used for variations.
+            if (empty($used_options)) {
+                continue;
+            }
+
+            // Custom (non-global) attributes: Woo hides native selects via CSS,
+            // so we must render button rows or options never appear (e.g. Savanna).
             if (!$attribute->is_taxonomy()) {
+                $this->render_custom_row_options($name, wc_attribute_label($name), $used_options);
                 continue;
             }
             
-            $taxonomy = $attribute->get_name();
-            $label    = wc_attribute_label($taxonomy);
-            $terms    = get_terms(array(
-                'taxonomy'   => $taxonomy,
+            $label = wc_attribute_label($name);
+            $terms = get_terms(array(
+                'taxonomy'   => $name,
                 'orderby'    => 'menu_order',
                 'hide_empty' => false,
             ));
@@ -55,19 +67,38 @@ class OA_TFP_Variations {
                 continue;
             }
             
-            $variation_attributes = $product->get_variation_attributes();
-            $used_options = isset($variation_attributes[$taxonomy]) ? $variation_attributes[$taxonomy] : array();
-            
-            // Only render attributes that are used for variations
-            if (!empty($used_options)) {
-                if ($taxonomy === 'pa_timber-finish' || $taxonomy === 'pa_metal-finish') {
-                    $this->render_image_grid_options($taxonomy, $label, $terms, $used_options);
-                } else {
-                    $this->render_row_options($taxonomy, $label, $terms, $used_options);
-                }
+            if ($name === 'pa_timber-finish' || $name === 'pa_metal-finish') {
+                $this->render_image_grid_options($name, $label, $terms, $used_options);
+            } else {
+                $this->render_row_options($name, $label, $terms, $used_options);
             }
         }
         
+        echo '</div>';
+    }
+
+    /**
+     * Render button rows for custom (non-taxonomy) product attributes.
+     *
+     * @param string   $attribute_name Attribute key (e.g. finishes).
+     * @param string   $label          Display label.
+     * @param string[] $used_options   Option values used by variations.
+     */
+    private function render_custom_row_options($attribute_name, $label, $used_options) {
+        echo '<div class="oa-tfp-variation-group oa-tfp-row-group" data-attribute_name="' . esc_attr($attribute_name) . '">';
+        echo '<span class="oa-tfp-label oa-tfp-row-label">' . esc_html($label) . '</span>';
+        echo '<div class="oa-tfp-row-options">';
+
+        foreach ($used_options as $option) {
+            $option = (string) $option;
+            if ($option === '') {
+                continue;
+            }
+            $slug = sanitize_title($option);
+            echo '<button type="button" class="oa-tfp-option oa-tfp-' . esc_attr($slug) . '" data-attribute_name="' . esc_attr($attribute_name) . '" data-value="' . esc_attr($option) . '">' . esc_html($option) . '</button>';
+        }
+
+        echo '</div>';
         echo '</div>';
     }
     

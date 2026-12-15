@@ -2,7 +2,7 @@
 /*
 Plugin Name: Open Agency: Timberfans Product Mods
 Description: Adds product banner meta box and shortcode functionality for WooCommerce products. Includes modern Gravity Forms email styling.
-Version: 4.1.6
+Version: 4.1.7
 Author: Open Agency
 */
 
