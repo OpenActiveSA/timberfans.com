@@ -174,17 +174,165 @@ function gp_child_excerpt_more_no_link( $more ) {
 
 /**
  * ---------------------------------------------------------------------------
- * Stop spam customer registrations.
+ * Customer registration spam protection + Google reCAPTCHA v2.
  *
- * WooCommerce "My account" / checkout account creation should stay off in
- * Settings → Accounts & Privacy (guest checkout remains). These hooks are a
- * second line of defence if registration is re-enabled or hit another way.
+ * Keys live in Settings → Registration reCAPTCHA (DB options), not in git.
+ * Optional overrides: GP_CHILD_RECAPTCHA_SITE_KEY / GP_CHILD_RECAPTCHA_SECRET_KEY
+ * in wp-config.php.
  * ---------------------------------------------------------------------------
  */
+add_action( 'admin_menu', 'gp_child_recaptcha_settings_menu' );
+function gp_child_recaptcha_settings_menu() {
+	add_options_page(
+		__( 'Registration reCAPTCHA', 'generatepress_child' ),
+		__( 'Registration reCAPTCHA', 'generatepress_child' ),
+		'manage_options',
+		'gp-child-recaptcha',
+		'gp_child_recaptcha_settings_page'
+	);
+}
+
+add_action( 'admin_init', 'gp_child_recaptcha_register_settings' );
+function gp_child_recaptcha_register_settings() {
+	register_setting(
+		'gp_child_recaptcha',
+		'gp_child_recaptcha_site_key',
+		array(
+			'type'              => 'string',
+			'sanitize_callback' => 'sanitize_text_field',
+			'default'           => '',
+		)
+	);
+	register_setting(
+		'gp_child_recaptcha',
+		'gp_child_recaptcha_secret_key',
+		array(
+			'type'              => 'string',
+			'sanitize_callback' => 'sanitize_text_field',
+			'default'           => '',
+		)
+	);
+}
+
+function gp_child_recaptcha_settings_page() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+	?>
+	<div class="wrap">
+		<h1><?php esc_html_e( 'Registration reCAPTCHA', 'generatepress_child' ); ?></h1>
+		<p><?php esc_html_e( 'Google reCAPTCHA v2 checkbox on WooCommerce customer registration (My account + checkout create-account).', 'generatepress_child' ); ?></p>
+		<form method="post" action="options.php">
+			<?php settings_fields( 'gp_child_recaptcha' ); ?>
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row"><label for="gp_child_recaptcha_site_key"><?php esc_html_e( 'Site key', 'generatepress_child' ); ?></label></th>
+					<td><input name="gp_child_recaptcha_site_key" id="gp_child_recaptcha_site_key" type="text" class="regular-text" value="<?php echo esc_attr( gp_child_recaptcha_site_key() ); ?>" autocomplete="off" /></td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="gp_child_recaptcha_secret_key"><?php esc_html_e( 'Secret key', 'generatepress_child' ); ?></label></th>
+					<td><input name="gp_child_recaptcha_secret_key" id="gp_child_recaptcha_secret_key" type="password" class="regular-text" value="<?php echo esc_attr( gp_child_recaptcha_secret_key() ); ?>" autocomplete="new-password" /></td>
+				</tr>
+			</table>
+			<?php submit_button(); ?>
+		</form>
+	</div>
+	<?php
+}
+
+function gp_child_recaptcha_site_key() {
+	if ( defined( 'GP_CHILD_RECAPTCHA_SITE_KEY' ) && GP_CHILD_RECAPTCHA_SITE_KEY ) {
+		return (string) GP_CHILD_RECAPTCHA_SITE_KEY;
+	}
+	return (string) get_option( 'gp_child_recaptcha_site_key', '' );
+}
+
+function gp_child_recaptcha_secret_key() {
+	if ( defined( 'GP_CHILD_RECAPTCHA_SECRET_KEY' ) && GP_CHILD_RECAPTCHA_SECRET_KEY ) {
+		return (string) GP_CHILD_RECAPTCHA_SECRET_KEY;
+	}
+	return (string) get_option( 'gp_child_recaptcha_secret_key', '' );
+}
+
+function gp_child_recaptcha_is_configured() {
+	return gp_child_recaptcha_site_key() !== '' && gp_child_recaptcha_secret_key() !== '';
+}
+
+add_action( 'wp_enqueue_scripts', 'gp_child_recaptcha_enqueue' );
+function gp_child_recaptcha_enqueue() {
+	if ( is_admin() || ! gp_child_recaptcha_is_configured() ) {
+		return;
+	}
+
+	$needs = false;
+	if ( function_exists( 'is_account_page' ) && is_account_page() && ! is_user_logged_in() ) {
+		$needs = true;
+	}
+	if ( function_exists( 'is_checkout' ) && is_checkout() && ! is_user_logged_in() && ! is_wc_endpoint_url( 'order-received' ) ) {
+		$needs = true;
+	}
+	if ( ! $needs ) {
+		return;
+	}
+
+	wp_enqueue_script(
+		'google-recaptcha',
+		'https://www.google.com/recaptcha/api.js',
+		array(),
+		null,
+		true
+	);
+}
+
+add_action( 'woocommerce_register_form', 'gp_child_recaptcha_field', 20 );
+add_action( 'woocommerce_after_checkout_registration_form', 'gp_child_recaptcha_field', 20 );
+function gp_child_recaptcha_field() {
+	if ( ! gp_child_recaptcha_is_configured() ) {
+		return;
+	}
+	echo '<p class="woocommerce-form-row form-row gp-child-recaptcha">';
+	echo '<div class="g-recaptcha" data-sitekey="' . esc_attr( gp_child_recaptcha_site_key() ) . '"></div>';
+	echo '</p>';
+}
+
+function gp_child_verify_recaptcha() {
+	if ( ! gp_child_recaptcha_is_configured() ) {
+		return true;
+	}
+
+	$token = isset( $_POST['g-recaptcha-response'] ) ? sanitize_text_field( wp_unslash( $_POST['g-recaptcha-response'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+	if ( $token === '' ) {
+		return false;
+	}
+
+	$response = wp_remote_post(
+		'https://www.google.com/recaptcha/api/siteverify',
+		array(
+			'timeout' => 10,
+			'body'    => array(
+				'secret'   => gp_child_recaptcha_secret_key(),
+				'response' => $token,
+				'remoteip' => isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '',
+			),
+		)
+	);
+
+	if ( is_wp_error( $response ) ) {
+		return false;
+	}
+
+	$body = json_decode( wp_remote_retrieve_body( $response ), true );
+	return ! empty( $body['success'] );
+}
+
 add_filter( 'woocommerce_registration_errors', 'gp_child_block_dodgy_registration', 10, 3 );
 function gp_child_block_dodgy_registration( $errors, $username, $email ) {
 	if ( is_admin() && current_user_can( 'create_users' ) ) {
 		return $errors;
+	}
+
+	if ( gp_child_recaptcha_is_configured() && ! gp_child_verify_recaptcha() ) {
+		$errors->add( 'gp_child_recaptcha', __( 'Please complete the reCAPTCHA to create your account.', 'generatepress_child' ) );
 	}
 
 	$email = strtolower( trim( (string) $email ) );
@@ -192,7 +340,7 @@ function gp_child_block_dodgy_registration( $errors, $username, $email ) {
 		return $errors;
 	}
 
-	$local = strstr( $email, '@', true );
+	$local  = strstr( $email, '@', true );
 	$domain = substr( strrchr( $email, '@' ), 1 );
 
 	// Plus-alias spam (education-liaison+123@qmul.ac.uk, etc.).
@@ -221,6 +369,22 @@ function gp_child_block_dodgy_registration( $errors, $username, $email ) {
 	}
 
 	return $errors;
+}
+
+add_action( 'woocommerce_checkout_process', 'gp_child_checkout_recaptcha_validate' );
+function gp_child_checkout_recaptcha_validate() {
+	if ( is_user_logged_in() || ! gp_child_recaptcha_is_configured() ) {
+		return;
+	}
+
+	$creating = ! empty( $_POST['createaccount'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+	if ( ! $creating ) {
+		return;
+	}
+
+	if ( ! gp_child_verify_recaptcha() ) {
+		wc_add_notice( __( 'Please complete the reCAPTCHA to create your account.', 'generatepress_child' ), 'error' );
+	}
 }
 
 add_action( 'woocommerce_register_form', 'gp_child_registration_honeypot_field' );
