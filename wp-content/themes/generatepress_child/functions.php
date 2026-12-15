@@ -172,6 +172,84 @@ function gp_child_excerpt_more_no_link( $more ) {
     return ' …';
 }
 
+/**
+ * ---------------------------------------------------------------------------
+ * Stop spam customer registrations.
+ *
+ * WooCommerce "My account" / checkout account creation should stay off in
+ * Settings → Accounts & Privacy (guest checkout remains). These hooks are a
+ * second line of defence if registration is re-enabled or hit another way.
+ * ---------------------------------------------------------------------------
+ */
+add_filter( 'woocommerce_registration_errors', 'gp_child_block_dodgy_registration', 10, 3 );
+function gp_child_block_dodgy_registration( $errors, $username, $email ) {
+	if ( is_admin() && current_user_can( 'create_users' ) ) {
+		return $errors;
+	}
+
+	$email = strtolower( trim( (string) $email ) );
+	if ( $email === '' || ! is_email( $email ) ) {
+		return $errors;
+	}
+
+	$local = strstr( $email, '@', true );
+	$domain = substr( strrchr( $email, '@' ), 1 );
+
+	// Plus-alias spam (education-liaison+123@qmul.ac.uk, etc.).
+	if ( $local !== false && strpos( $local, '+' ) !== false ) {
+		$errors->add( 'gp_child_plus_email', __( 'Please use a normal email address without a + alias.', 'generatepress_child' ) );
+	}
+
+	// Obvious bot username patterns when username is derived from email.
+	$user_check = strtolower( (string) $username );
+	if ( $user_check !== '' && preg_match( '/(admissions|education-liaison|supporter\.services|pgtadmissions)\d{4,}/', $user_check ) ) {
+		$errors->add( 'gp_child_bot_username', __( 'Registration could not be completed. Please contact us if you need an account.', 'generatepress_child' ) );
+	}
+
+	$blocked_domains = array(
+		'qmul.ac.uk',
+		'cancer.org.uk',
+		'met.police.uk',
+	);
+	if ( in_array( $domain, $blocked_domains, true ) ) {
+		$errors->add( 'gp_child_blocked_domain', __( 'Registration could not be completed. Please contact us if you need an account.', 'generatepress_child' ) );
+	}
+
+	// Honeypot filled = bot.
+	if ( ! empty( $_POST['gp_child_website_url'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$errors->add( 'gp_child_honeypot', __( 'Registration could not be completed.', 'generatepress_child' ) );
+	}
+
+	return $errors;
+}
+
+add_action( 'woocommerce_register_form', 'gp_child_registration_honeypot_field' );
+add_action( 'woocommerce_checkout_before_customer_details', 'gp_child_registration_honeypot_field' );
+function gp_child_registration_honeypot_field() {
+	echo '<p class="gp-child-hp" aria-hidden="true" style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;">';
+	echo '<label for="gp_child_website_url">Website</label>';
+	echo '<input type="text" name="gp_child_website_url" id="gp_child_website_url" value="" tabindex="-1" autocomplete="off" />';
+	echo '</p>';
+}
+
+add_filter( 'woocommerce_process_registration_errors', 'gp_child_registration_rate_limit', 5, 3 );
+function gp_child_registration_rate_limit( $errors, $username, $email ) {
+	$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+	if ( $ip === '' ) {
+		return $errors;
+	}
+
+	$key   = 'gp_child_reg_' . md5( $ip );
+	$count = (int) get_transient( $key );
+	if ( $count >= 3 ) {
+		$errors->add( 'gp_child_rate_limit', __( 'Too many registration attempts. Please try again later.', 'generatepress_child' ) );
+		return $errors;
+	}
+
+	set_transient( $key, $count + 1, HOUR_IN_SECONDS );
+	return $errors;
+}
+
 // Disable Gravity Forms quote email custom styling
 // Remove the custom email styling filters after the plugin initializes
 add_action( 'init', function() {
